@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#0a1113">
 <link rel="icon" href="logo.jpg">
 
+<script>
+/* Ad blocker stopped the pixel: the join button then need not wait for it */
+addEventListener('error', function (e) {
+  if (e.target && /fbevents\.js/.test(e.target.src || '')) window.pixelBlocked = true;
+}, true);
+</script>
 <!-- Meta Pixel Code -->
 <script>
 !function(f,b,e,v,n,t,s)
@@ -94,16 +100,33 @@ h1 .last{font-size:clamp(34px,11.6vw,54px);color:var(--red);letter-spacing:.16em
   </div>
 </main>
 <script>
-/* Hold the jump to Telegram briefly so the pixel can finish sending the click */
+/* Open Telegram only after Subscribe has finished sending. A fixed 0.6s wait lost the
+   event on slow connections and proxies. Never waits longer than 4 seconds. */
 document.querySelector('.join-btn').addEventListener('click', function (e) {
+  var link = this, watcher, gone = false, newTab = e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+  function go() {
+    if (gone) return;
+    gone = true;
+    if (watcher) watcher.disconnect();
+    location.href = link.href;
+  }
+  if (!newTab) {
+    e.preventDefault();
+    link.style.pointerEvents = 'none'; // a double tap must not count twice
+    link.style.opacity = '.7';
+    setTimeout(function () { link.style.pointerEvents = link.style.opacity = ''; }, 6000);
+    try {
+      watcher = new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (r) {
+          if (/facebook\.com\/tr/.test(r.name) && /[?&]ev=Subscribe(&|$)/.test(r.name)) setTimeout(go, 50);
+        });
+      });
+      watcher.observe({ entryTypes: ['resource'] });
+    } catch (err) { /* very old browser: the time limit below opens Telegram */ }
+    setTimeout(go, window.fbq && !window.pixelBlocked ? 4000 : 100);
+  }
   /* Sent from here, so do not also add a Subscribe rule in Meta (it would count twice) */
   if (window.fbq) fbq('track', 'Subscribe');
-  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  var link = this;
-  link.style.pointerEvents = 'none'; // a double tap must not count twice
-  setTimeout(function () { location.href = link.href; }, 600);
-  setTimeout(function () { link.style.pointerEvents = ''; }, 3000);
 });
 </script>
 </body>
